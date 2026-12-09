@@ -121,6 +121,10 @@ void QmlController::sendKey(Qt::Key key, Qt::KeyboardModifiers modifiers)
     // the same button press. Deduplicate by VID:PID + key as a workaround
     // for the aliased SDL devices, but do not refresh the timestamp on
     // suppressed copies so held-button repeat can continue.
+    // Remote Play restyle: a controller only drives this app's menus while one of its windows is focused,
+    // so playing another game with the same controller never presses buttons here.
+    if (QGuiApplication::applicationState() != Qt::ApplicationActive)
+        return;
     static QHash<QString, qint64> last_key_time_by_device;
     const QString dedup_key = GetVIDPID() + QLatin1Char(':') + QString::number(static_cast<int>(key));
     const qint64 now = QDateTime::currentMSecsSinceEpoch();

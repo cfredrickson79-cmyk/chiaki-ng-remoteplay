@@ -12,6 +12,7 @@
 #include "../../lib/src/utils.h"
 
 #include <QKeyEvent>
+#include <QGuiApplication>
 #include <QMutexLocker>
 #include <QtMath>
 #include <atomic>
@@ -1192,6 +1193,7 @@ void StreamSession::UpdateGamepads()
 			}
 			CHIAKI_LOGI(log.GetChiakiLog(), "Controller %d opened: \"%s\"", controller_id, controller->GetName().toLocal8Bit().constData());
 			connect(controller, &Controller::StateChanged, this, &StreamSession::SendFeedbackState);
+			connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, &StreamSession::SendFeedbackState, Qt::UniqueConnection);
 			connect(controller, &Controller::MicButtonPush, this, &StreamSession::ToggleMute);
 			controllers[controller_id] = controller;
 			if(controller->IsHandheld())
@@ -1285,6 +1287,11 @@ void StreamSession::DpadSendFeedbackState()
 #endif
 	chiaki_controller_state_or(&state, &state, &keyboard_state);
 	chiaki_controller_state_or(&state, &state, &touch_state);
+
+	// Remote Play restyle: while the stream window isn't focused (you're in another game), send the PS5
+	// an idle controller instead of your inputs.
+	if(QGuiApplication::applicationState() != Qt::ApplicationActive)
+		chiaki_controller_state_set_idle(&state);
 
 	if(input_block)
 	{
