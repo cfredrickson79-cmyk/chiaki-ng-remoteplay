@@ -117,7 +117,7 @@ Pane {
                 consolePane.psnOnlineId = p.onlineId || "";
                 if (p.avatarUrls && p.avatarUrls.length)
                     consolePane.psnAvatarUrl = p.avatarUrls[p.avatarUrls.length - 1].avatarUrl.replace("http://", "https://");
-                if (!consolePane.altMode) { cardPicks.myName = consolePane.psnOnlineId; cardPicks.myPic = consolePane.psnAvatarUrl; }
+                if (!consolePane.altMode) { cardPicks.myName = consolePane.psnOnlineId; cardPicks.myPic = consolePane.psnAvatarUrl; } else { cardPicks.herName = consolePane.psnOnlineId; cardPicks.herPic = consolePane.psnAvatarUrl; }
             } catch (e) {}
         };
         xhr.open("GET", "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,avatarUrls");
