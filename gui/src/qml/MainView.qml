@@ -21,6 +21,7 @@ Pane {
     property var altInfo: ({})
     property string altOnlineId: ""
     property string altAvatarUrl: ""
+    readonly property string altPicture: altAvatarUrl
     property var altPending: []
     function refreshAlt() {
         if (Chiaki.settings.currentProfile !== "")
@@ -346,6 +347,49 @@ Pane {
                         onClicked: if (Chiaki.settings.psnAuthToken) Chiaki.refreshPsnToken(); else root.showSettingsDialog()
                     }
                 }
+                Rectangle {
+                    visible: !consolePane.altMode
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 68
+                    radius: 14
+                    color: "#14ff8cc6"
+                    RowLayout {
+                        anchors { fill: parent; margins: 12 }
+                        spacing: 12
+                        Item {
+                            Layout.preferredWidth: 44
+                            Layout.preferredHeight: 44
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 22
+                                color: "#ff8cc6"
+                                visible: sideAltAvatar.status !== Image.Ready
+                                Label { anchors.centerIn: parent; text: consolePane.altProfile.charAt(0); font.pixelSize: 18; font.weight: Font.Bold; color: "#3a1230" }
+                            }
+                            Image { id: sideAltAvatar; anchors.fill: parent; source: consolePane.altPicture; fillMode: Image.PreserveAspectCrop; visible: false; asynchronous: true }
+                            Item { id: sideAltMask; anchors.fill: parent; layer.enabled: true; visible: false; Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
+                            MultiEffect { anchors.fill: parent; source: sideAltAvatar; visible: sideAltAvatar.status === Image.Ready; maskEnabled: true; maskSource: sideAltMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Label {
+                                text: consolePane.altOnlineId ? consolePane.altOnlineId : consolePane.altProfile
+                                font.pixelSize: 15; font.weight: Font.Medium; color: consolePane.textMain
+                                elide: Text.ElideRight; Layout.fillWidth: true
+                            }
+                            Label {
+                                text: consolePane.altInfo.psnSignedIn ? qsTr("PSN signed in") : qsTr("Click to set up")
+                                font.pixelSize: 12; color: "#e7c2d9"
+                            }
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Chiaki.launchProfile(consolePane.altProfile, [])
+                    }
+                }
                 Label {
                     text: "v" + Qt.application.version
                     font.pixelSize: 11
@@ -508,7 +552,7 @@ Pane {
                         // ---- Cameron's band ----
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 250
+                            Layout.preferredHeight: 214
                             radius: 24
                             color: "#12ffffff"
                             border.width: 2
@@ -518,8 +562,8 @@ Pane {
                                 anchors { fill: parent; margins: 26 }
                                 spacing: 34
                                 Image {
-                                    Layout.preferredWidth: 280
-                                    Layout.preferredHeight: 196
+                                    Layout.preferredWidth: 250
+                                    Layout.preferredHeight: 166
                                     source: consolePane.altMode ? "qrc:/icons/rp_controller_pink.png" : "qrc:/icons/rp_controller.png"
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true; mipmap: true
@@ -565,21 +609,22 @@ Pane {
                             }
                         }
 
-                        // ---- Hannah's band (pink) ----
+                        // ---- Hannah's band (pink), same size and layout as Cameron's ----
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 200
-                            visible: Chiaki.settings.currentProfile === "" && modelData.ps5
+                            Layout.preferredHeight: 214
+                            visible: !consolePane.altMode && modelData.ps5
                             radius: 24
                             color: "#1aff6fb5"
-                            border.width: 1
-                            border.color: "#80ff8cc6"
+                            border.width: 2
+                            border.color: "#ff8cc6"
+                            MouseArea { anchors.fill: parent; onDoubleClicked: if (delegate.altLinked) delegate.altConnect() }
                             RowLayout {
-                                anchors { fill: parent; margins: 22 }
+                                anchors { fill: parent; margins: 26 }
                                 spacing: 34
                                 Image {
-                                    Layout.preferredWidth: 280
-                                    Layout.preferredHeight: 156
+                                    Layout.preferredWidth: 250
+                                    Layout.preferredHeight: 166
                                     source: "qrc:/icons/rp_controller_pink.png"
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true; mipmap: true
@@ -589,39 +634,26 @@ Pane {
                                     Layout.fillWidth: true
                                     spacing: 8
                                     RowLayout {
-                                        spacing: 10
-                                        Item {
-                                            Layout.preferredWidth: 32; Layout.preferredHeight: 32
-                                            visible: altAvatar.status === Image.Ready
-                                            Image { id: altAvatar; anchors.fill: parent; source: consolePane.altAvatarUrl; fillMode: Image.PreserveAspectCrop; visible: false; asynchronous: true }
-                                            Item { id: altMask; anchors.fill: parent; layer.enabled: true; visible: false; Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
-                                            MultiEffect { anchors.fill: parent; source: altAvatar; maskEnabled: true; maskSource: altMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
-                                        }
-                                        Label {
-                                            text: consolePane.altOnlineId ? consolePane.altOnlineId : consolePane.altProfile
-                                            font.pixelSize: 26; font.weight: Font.DemiBold; color: consolePane.textMain
-                                        }
+                                        spacing: 8
+                                        Rectangle { width: 8; height: 8; radius: 4; color: delegate.stateColor }
+                                        Label { text: delegate.stateText; font.pixelSize: 14; color: delegate.stateColor }
                                     }
                                     Label {
-                                        text: delegate.altLinked
-                                              ? (consolePane.altProfile + qsTr("'s account · ") + (modelData.name || "") + qsTr(" · linked"))
-                                              : (consolePane.altInfo.psnSignedIn
-                                                 ? qsTr("PSN signed in · open setup to link ") + (modelData.name || qsTr("this console"))
-                                                 : qsTr("Not set up yet · sign in to her PSN and link this console"))
+                                        text: modelData.name || qsTr("PlayStation")
+                                        font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
+                                    }
+                                    Label {
+                                        text: (consolePane.altOnlineId ? consolePane.altOnlineId : consolePane.altProfile) + " · PlayStation 5 · "
+                                              + (delegate.altLinked ? qsTr("linked") : (consolePane.altInfo.psnSignedIn ? qsTr("signed in, not linked yet") : qsTr("not set up yet")))
                                         font.pixelSize: 15; color: "#e7c2d9"
                                     }
                                     RowLayout {
-                                        Layout.topMargin: 8
+                                        Layout.topMargin: 10
                                         spacing: 12
                                         PillButton {
                                             primary: true
                                             label: altWakeTimer.running ? qsTr("Waking…") : (delegate.altLinked ? qsTr("Connect") : qsTr("Set up"))
                                             onClicked: delegate.altLinked ? delegate.altConnect() : Chiaki.launchProfile(consolePane.altProfile, [])
-                                        }
-                                        PillButton {
-                                            label: qsTr("Open her settings")
-                                            visible: delegate.altLinked
-                                            onClicked: Chiaki.launchProfile(consolePane.altProfile, [])
                                         }
                                     }
                                 }
