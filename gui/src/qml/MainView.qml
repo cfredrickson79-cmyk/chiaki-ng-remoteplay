@@ -563,6 +563,8 @@ Pane {
                                 spacing: 34
                                 Image {
                                     Layout.preferredWidth: 250
+                                    Layout.minimumWidth: 250
+                                    Layout.maximumWidth: 250
                                     Layout.preferredHeight: 166
                                     source: consolePane.altMode ? "qrc:/icons/rp_controller_pink.png" : "qrc:/icons/rp_controller.png"
                                     fillMode: Image.PreserveAspectFit
@@ -624,6 +626,8 @@ Pane {
                                 spacing: 34
                                 Image {
                                     Layout.preferredWidth: 250
+                                    Layout.minimumWidth: 250
+                                    Layout.maximumWidth: 250
                                     Layout.preferredHeight: 166
                                     source: "qrc:/icons/rp_controller_pink.png"
                                     fillMode: Image.PreserveAspectFit
