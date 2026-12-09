@@ -13,6 +13,9 @@
 int real_main(int argc, char *argv[]);
 int main(int argc, char *argv[]) { return real_main(argc, argv); }
 
+#ifdef _WIN32
+extern "C" __declspec(dllimport) long __stdcall SetCurrentProcessExplicitAppUserModelID(const wchar_t *AppID);
+#endif
 #include <streamsession.h>
 #include <settings.h>
 #include <host.h>
@@ -73,6 +76,9 @@ int real_main(int argc, char *argv[])
 	qRegisterMetaType<ChiakiRegistEventType>();
 	qRegisterMetaType<ChiakiLogLevel>();
 
+#ifdef _WIN32
+	SetCurrentProcessExplicitAppUserModelID(L"Cameron.RemotePlay");
+#endif
 	QGuiApplication::setOrganizationName("Chiaki");
 	QGuiApplication::setApplicationName("Chiaki");
 	QGuiApplication::setApplicationVersion(CHIAKI_VERSION);
