@@ -961,8 +961,19 @@ void Settings::SetPsnAuthTokenExpiry(QString expiry_date)
 	settings.setValue("settings/psn_auth_token_expiry", expiry_date);
 }
 
+static bool process_profile_set = false;
+static QString process_profile;
+
+void Settings::SetProcessProfile(const QString &profile)
+{
+	process_profile = profile;
+	process_profile_set = true;
+}
+
 QString Settings::GetCurrentProfile() const
 {
+	if(process_profile_set)
+		return process_profile;
 	return default_settings.value("settings/current_profile").toString();
 }
 

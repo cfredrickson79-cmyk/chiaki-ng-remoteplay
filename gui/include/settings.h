@@ -435,6 +435,8 @@ class Settings : public QObject
 		void SetPsnAuthTokenExpiry(QString expiry_date);
 
 		QString GetCurrentProfile() const;
+		// Remote Play restyle: each window keeps its own account (no shared "current profile")
+		static void SetProcessProfile(const QString &profile);
 		void SetCurrentProfile(QString profile);
 
 		bool GetKeyboardEnabled() const;

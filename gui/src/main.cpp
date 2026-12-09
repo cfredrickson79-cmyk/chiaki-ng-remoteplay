@@ -204,10 +204,10 @@ int real_main(int argc, char *argv[])
 	parser.process(app);
 	QStringList args = parser.positionalArguments();
 
+	// Remote Play restyle: a window started with --profile uses that account; one started without it is always the main account
+	Settings::SetProcessProfile(parser.isSet(profile_option) ? parser.value(profile_option) : QString());
 	Settings settings(parser.isSet(profile_option) ? parser.value(profile_option) : QString());
 	bool exit_app_on_stream_exit = parser.isSet(stream_exit_option);
-	if(parser.isSet(profile_option))
-		settings.SetCurrentProfile(parser.value(profile_option));
 	Settings alt_settings(parser.isSet(profile_option) ? "" : settings.GetCurrentProfile());
 	if(!settings.GetCurrentProfile().isEmpty())
 		QGuiApplication::setApplicationDisplayName(QString("Remote Play:%1").arg(settings.GetCurrentProfile()));
