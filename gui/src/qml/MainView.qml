@@ -586,8 +586,7 @@ Pane {
 
                         // ---- Cameron's band ----
                         Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 214
+                            anchors.fill: parent
                             radius: 24
                             color: "#12ffffff"
                             border.width: 2
@@ -747,8 +746,7 @@ Pane {
 
                         // ---- Hannah's band (pink), same size and layout as Cameron's ----
                         Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 214
+                            anchors.fill: parent
                             visible: true
                             radius: 24
                             color: "#1aff6fb5"
