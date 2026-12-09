@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Controls.Material
+import QtQuick.Effects
 
 import org.streetpea.chiaking
 
@@ -16,8 +17,8 @@ Pane {
     readonly property color textSoft: "#c9c2e6"
     readonly property color textDim: "#b3abd1"
     readonly property color accent: "#9b84ff"
-    property string psnOnlineId: ""
-    property string psnAvatarUrl: ""
+    property string psnOnlineId: "cyphus64"
+    property string psnAvatarUrl: "qrc:/icons/rp_avatar.png"
 
     background: Image {
         source: "qrc:/icons/rp_bg.png"
@@ -156,7 +157,7 @@ Pane {
             anchors.centerIn: parent
             spacing: 10
             Image {
-                visible: pill.hint !== ""
+                visible: pill.hint !== "" && status === Image.Ready
                 source: pill.hint
                 Layout.preferredWidth: 24
                 Layout.preferredHeight: 24
@@ -265,10 +266,28 @@ Pane {
                                 id: avatar
                                 anchors.fill: parent
                                 source: consolePane.psnAvatarUrl
-                                fillMode: Image.PreserveAspectFit
+                                fillMode: Image.PreserveAspectCrop
                                 smooth: true
                                 mipmap: true
                                 asynchronous: true
+                                visible: false
+                                onStatusChanged: if (status === Image.Error && source != "qrc:/icons/rp_avatar.png") source = "qrc:/icons/rp_avatar.png"
+                            }
+                            Item {
+                                id: avatarMask
+                                anchors.fill: parent
+                                layer.enabled: true
+                                visible: false
+                                Rectangle { anchors.fill: parent; radius: width / 2; color: "black" }
+                            }
+                            MultiEffect {
+                                anchors.fill: parent
+                                source: avatar
+                                visible: avatar.status === Image.Ready
+                                maskEnabled: true
+                                maskSource: avatarMask
+                                maskThresholdMin: 0.5
+                                maskSpreadAtMin: 1.0
                             }
                         }
                         ColumnLayout {
@@ -456,7 +475,6 @@ Pane {
                                 PillButton {
                                     primary: true
                                     label: modelData.registered ? qsTr("Connect") : qsTr("Link console")
-                                    hint: delegate.highlighted ? root.controllerButton("cross") : ""
                                     onClicked: delegate.connectToHost()
                                 }
                                 PillButton {
