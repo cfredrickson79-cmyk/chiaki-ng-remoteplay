@@ -54,6 +54,12 @@ Pane {
         onTriggered: consolePane.refreshAlt()
     }
     readonly property bool altMode: Chiaki.settings.currentProfile !== ""
+    readonly property bool altLinkedHere: {
+        if (!altMode) return false;
+        for (let i = 0; i < Chiaki.hosts.length; i++)
+            if (Chiaki.hosts[i].registered) return true;
+        return false;
+    }
     property string psnOnlineId: altMode ? "" : "cyphus64"
     property string psnAvatarUrl: altMode ? "" : "qrc:/icons/rp_avatar.png"
 
@@ -238,7 +244,9 @@ Pane {
         // ---------- side menu ----------
         Rectangle {
             Layout.fillHeight: true
-            Layout.preferredWidth: 250
+            Layout.preferredWidth: 270
+            Layout.minimumWidth: 270
+            Layout.maximumWidth: 270
             color: "#08ffffff"
             Rectangle { anchors { right: parent.right; top: parent.top; bottom: parent.bottom } width: 1; color: "#14ffffff" }
 
@@ -247,12 +255,24 @@ Pane {
                 spacing: 6
 
                 Label {
-                    text: consolePane.altMode ? "Remote Play · " + Chiaki.settings.currentProfile : "Remote Play"
+                    text: "Remote Play"
                     font.pixelSize: 22
                     font.weight: Font.DemiBold
                     color: consolePane.textMain
                     Layout.leftMargin: 14
-                    Layout.bottomMargin: 26
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    Layout.bottomMargin: consolePane.altMode ? 0 : 26
+                }
+                Label {
+                    visible: consolePane.altMode
+                    text: Chiaki.settings.currentProfile + qsTr("'s account setup")
+                    font.pixelSize: 14
+                    color: "#e7c2d9"
+                    Layout.leftMargin: 14
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    Layout.bottomMargin: 22
                 }
                 NavItem { label: qsTr("Consoles"); active: true }
                 NavItem { label: qsTr("Stream settings"); onClicked: root.showSettingsDialog() }
@@ -406,6 +426,27 @@ Pane {
             Layout.fillHeight: true
             Layout.margins: 44
             spacing: 26
+
+            Rectangle {
+                visible: consolePane.altMode
+                Layout.fillWidth: true
+                Layout.preferredHeight: 64
+                radius: 16
+                color: "#1aff8cc6"
+                border.width: 1; border.color: "#80ff8cc6"
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 20; rightMargin: 12 }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        font.pixelSize: 15; color: consolePane.textMain
+                        text: consolePane.altLinkedHere
+                              ? qsTr("All set. This window was only for setting up ") + Chiaki.settings.currentProfile + qsTr("'s account. Close it and use her card in your main Remote Play window.")
+                              : qsTr("Setting up ") + Chiaki.settings.currentProfile + qsTr("'s account: click Link console below. Then close this window.")
+                    }
+                    PillButton { primary: true; label: qsTr("Done"); visible: consolePane.altLinkedHere; onClicked: Qt.quit() }
+                }
+            }
 
             RowLayout {
                 Layout.fillWidth: true
