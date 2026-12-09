@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Controls.Material
 import QtQuick.Effects
+import QtCore
 
 import org.streetpea.chiaking
 
@@ -18,6 +19,33 @@ Pane {
     readonly property color textDim: "#b3abd1"
     readonly property color accent: Chiaki.settings.currentProfile !== "" ? "#ff8cc6" : "#9b84ff"
     readonly property string altProfile: "Hannah"
+    // which console each card shows (by MAC), remembered between runs
+    Settings {
+        id: cardPicks
+        category: "RemotePlayCards"
+        property string mine: ""
+        property string hers: ""
+    }
+    readonly property int consoleCount: {
+        let n = 0;
+        for (let i = 0; i < Chiaki.hosts.length; i++) if (Chiaki.hosts[i].display) n++;
+        return n;
+    }
+    function pick(view, i) {
+        view.currentIndex = i;
+        let mac = Chiaki.hosts[i] ? Chiaki.hosts[i].mac : "";
+        if (view === hostsView) cardPicks.mine = mac; else cardPicks.hers = mac;
+    }
+    function restorePick(view) {
+        let want = view === hostsView ? cardPicks.mine : cardPicks.hers;
+        let first = -1;
+        for (let i = 0; i < Chiaki.hosts.length; i++) {
+            if (!Chiaki.hosts[i].display) continue;
+            if (first < 0) first = i;
+            if (want && Chiaki.hosts[i].mac === want) { view.currentIndex = i; return; }
+        }
+        if (first >= 0 && (!view.currentItem || !Chiaki.hosts[view.currentIndex] || !Chiaki.hosts[view.currentIndex].display)) view.currentIndex = first;
+    }
     property var altInfo: ({})
     property string altOnlineId: ""
     property string altAvatarUrl: ""
@@ -466,71 +494,31 @@ Pane {
                 }
             }
 
-            RowLayout {
-                spacing: 10
-                visible: hostsView.count > 1
-                Repeater {
-                    model: Chiaki.hosts
-                    delegate: Rectangle {
-                        visible: modelData.display
-                        implicitHeight: 38
-                        implicitWidth: chipLabel.implicitWidth + 36
-                        radius: 19
-                        color: hostsView.currentIndex === index ? "#ffffff" : (chipMouse.containsMouse ? "#24ffffff" : "#14ffffff")
-                        Label {
-                            id: chipLabel
-                            anchors.centerIn: parent
-                            text: modelData.name || qsTr("Console")
-                            font.pixelSize: 15
-                            font.weight: hostsView.currentIndex === index ? Font.DemiBold : Font.Normal
-                            color: hostsView.currentIndex === index ? "#0b0f22" : consolePane.textSoft
-                        }
-                        MouseArea { id: chipMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: hostsView.currentIndex = index }
-                    }
-                }
+            Label {
+                visible: hostsView.count === 0
+                Layout.alignment: Qt.AlignHCenter
+                text: Chiaki.discoveryEnabled ? qsTr("Looking for consoles on your network…") : qsTr("Console search is off. Turn on Find consoles.")
+                font.pixelSize: 17
+                color: consolePane.textDim
             }
 
             ListView {
                 id: hostsView
                 Layout.fillWidth: true
-                Layout.fillHeight: true
+                Layout.preferredHeight: 214
+                visible: true
                 keyNavigationWraps: true
                 spacing: 0
                 clip: true
                 interactive: false
                 model: Chiaki.hosts
-                onCountChanged: {
-                    if(!hostsView.currentItem)
-                        hostsView.incrementCurrentIndex();
-                    if(!hostsView.currentItem)
-                        return;
-                    if(!hostsView.currentItem.visible)
-                    {
-                        for(var i = 0; i < hostsView.count; i++)
-                        {
-                            hostsView.incrementCurrentIndex()
-                            if(hostsView.currentItem.visible)
-                            {
-                                break;
-                            }
-                        }
-                    }
-                }
-
-                Label {
-                    anchors.centerIn: parent
-                    visible: hostsView.count === 0
-                    text: Chiaki.discoveryEnabled ? qsTr("Looking for consoles on your network…") : qsTr("Console search is off. Turn on Find consoles.")
-                    font.pixelSize: 17
-                    color: consolePane.textDim
-                }
-
+                onCountChanged: consolePane.restorePick(hostsView)
                 delegate: Item {
                     id: delegate
                     readonly property bool shown: modelData.display && ListView.isCurrentItem
                     visible: shown
                     width: ListView.view ? ListView.view.width : 0
-                    height: shown ? bandColumn.implicitHeight : 0
+                    height: shown ? 214 : 0
                     property bool highlighted: ListView.isCurrentItem
 
                     function connectToHost() {
@@ -585,10 +573,6 @@ Pane {
                         return consolePane.textDim;
                     }
 
-                    ColumnLayout {
-                        id: bandColumn
-                        width: parent.width
-                        spacing: 18
 
                         // ---- Cameron's band ----
                         Rectangle {
@@ -620,9 +604,33 @@ Pane {
                                         Rectangle { width: 8; height: 8; radius: 4; color: delegate.stateColor }
                                         Label { text: delegate.stateText; font.pixelSize: 14; color: delegate.stateColor }
                                     }
-                                    Label {
-                                        text: modelData.name || qsTr("PlayStation")
-                                        font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
+                                    RowLayout {
+                                        spacing: 10
+                                        Label {
+                                            text: modelData.name || qsTr("PlayStation")
+                                            font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
+                                        }
+                                        Label {
+                                            visible: consolePane.consoleCount > 1
+                                            text: "\u25BE"
+                                            font.pixelSize: 26; color: consolePane.textSoft
+                                        }
+                                        TapHandler { enabled: consolePane.consoleCount > 1; onTapped: pickMenu.popup() }
+                                        HoverHandler { enabled: consolePane.consoleCount > 1; cursorShape: Qt.PointingHandCursor }
+                                        Menu {
+                                            id: pickMenu
+                                            Repeater {
+                                                model: Chiaki.hosts
+                                                MenuItem {
+                                                    text: modelData.name || qsTr("Console")
+                                                    visible: modelData.display
+                                                    height: visible ? implicitHeight : 0
+                                                    checkable: true
+                                                    checked: hostsView.currentIndex === index
+                                                    onTriggered: consolePane.pick(hostsView, index)
+                                                }
+                                            }
+                                        }
                                     }
                                     Label {
                                         text: (consolePane.psnOnlineId ? consolePane.psnOnlineId + " · " : "") + (modelData.ps5 ? "PlayStation 5" : "PlayStation 4") + " · " + (modelData.registered ? qsTr("linked") : qsTr("not linked yet"))
@@ -652,16 +660,91 @@ Pane {
                             }
                         }
 
+                }
+            }
+
+            ListView {
+                id: herView
+                Layout.fillWidth: true
+                Layout.preferredHeight: 214
+                visible: !consolePane.altMode
+                keyNavigationWraps: true
+                spacing: 0
+                clip: true
+                interactive: false
+                model: Chiaki.hosts
+                onCountChanged: consolePane.restorePick(herView)
+                delegate: Item {
+                    id: herDelegate
+                    readonly property bool shown: modelData.display && ListView.isCurrentItem
+                    visible: shown
+                    width: ListView.view ? ListView.view.width : 0
+                    height: shown ? 214 : 0
+                    property bool highlighted: ListView.isCurrentItem
+
+                    function connectToHost() {
+                        if(modelData.discovered)
+                            Chiaki.connectToHost(index, modelData.name);
+                        else
+                            Chiaki.connectToHost(index);
+                    }
+                    function wakeUpHost() {
+                        if(!modelData.discovered && !modelData.duid)
+                            Chiaki.wakeUpHost(index);
+                    }
+                    function deleteHost() {
+                        if (modelData.manual)
+                            root.showConfirmDialog(qsTr("Delete Console"), qsTr("Are you sure you want to delete this console?"), () => {Chiaki.deleteHost(index)});
+                        else if (modelData.discovered && !modelData.registered)
+                            root.showConfirmDialog(qsTr("Hide Console"), qsTr("Are you sure you want to hide this console?") + "\n\n" + qsTr("Note: You can unhide from the Consoles section of the Settings under Hidden Consoles"), () => Chiaki.hideHost(modelData.mac, modelData.name));
+                    }
+                    function setConsolePin() {
+                        root.showConsolePinDialog(index);
+                    }
+
+                    // second account (Hannah) on this console
+                    readonly property int altIdx: consolePane.altInfo.macs ? consolePane.altInfo.macs.indexOf(modelData.mac) : -1
+                    readonly property bool altLinked: altIdx >= 0
+                    function altConnect() {
+                        let nick = consolePane.altInfo.nicknames[altIdx];
+                        let args = ["--exit-app-on-stream-exit", "stream", nick, modelData.address];
+                        if (modelData.state === "standby") {
+                            Chiaki.wakeUpHost(index, modelData.name);
+                            consolePane.altPending = args;
+                            altWakeTimer.restart();
+                        } else {
+                            Chiaki.launchProfile(consolePane.altProfile, args);
+                        }
+                    }
+
+                    readonly property string stateText: {
+                        if (modelData.duid)
+                            return modelData.discovered ? qsTr("Automatic registration available") : qsTr("Remote connection via PSN");
+                        let s = modelData.state ? modelData.state.charAt(0).toUpperCase() + modelData.state.slice(1) : qsTr("Unknown");
+                        let where = modelData.discovered ? qsTr("Home network") : qsTr("Manual");
+                        let t = s + " · " + where;
+                        if (modelData.address && !Chiaki.settings.streamerMode)
+                            t += " · " + modelData.address;
+                        return t;
+                    }
+                    readonly property color stateColor: {
+                        if (modelData.duid) return "#c4b5ff";
+                        if (modelData.state === "ready") return "#7ee2a8";
+                        if (modelData.state === "standby") return "#f4c97a";
+                        return consolePane.textDim;
+                    }
+
+
                         // ---- Hannah's band (pink), same size and layout as Cameron's ----
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.preferredHeight: 214
-                            visible: !consolePane.altMode && modelData.ps5
+                            visible: true
                             radius: 24
                             color: "#1aff6fb5"
                             border.width: 2
                             border.color: "#ff8cc6"
-                            MouseArea { anchors.fill: parent; onDoubleClicked: if (delegate.altLinked) delegate.altConnect() }
+                            MouseArea { anchors.fill: parent; onDoubleClicked: if (herDelegate.altLinked) herDelegate.altConnect() }
                             RowLayout {
                                 anchors { fill: parent; margins: 26 }
                                 spacing: 34
@@ -680,16 +763,40 @@ Pane {
                                     spacing: 8
                                     RowLayout {
                                         spacing: 8
-                                        Rectangle { width: 8; height: 8; radius: 4; color: delegate.stateColor }
-                                        Label { text: delegate.stateText; font.pixelSize: 14; color: delegate.stateColor }
+                                        Rectangle { width: 8; height: 8; radius: 4; color: herDelegate.stateColor }
+                                        Label { text: herDelegate.stateText; font.pixelSize: 14; color: herDelegate.stateColor }
                                     }
-                                    Label {
-                                        text: modelData.name || qsTr("PlayStation")
-                                        font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
+                                    RowLayout {
+                                        spacing: 10
+                                        Label {
+                                            text: modelData.name || qsTr("PlayStation")
+                                            font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
+                                        }
+                                        Label {
+                                            visible: consolePane.consoleCount > 1
+                                            text: "\u25BE"
+                                            font.pixelSize: 26; color: consolePane.textSoft
+                                        }
+                                        TapHandler { enabled: consolePane.consoleCount > 1; onTapped: pickMenu2.popup() }
+                                        HoverHandler { enabled: consolePane.consoleCount > 1; cursorShape: Qt.PointingHandCursor }
+                                        Menu {
+                                            id: pickMenu2
+                                            Repeater {
+                                                model: Chiaki.hosts
+                                                MenuItem {
+                                                    text: modelData.name || qsTr("Console")
+                                                    visible: modelData.display
+                                                    height: visible ? implicitHeight : 0
+                                                    checkable: true
+                                                    checked: herView.currentIndex === index
+                                                    onTriggered: consolePane.pick(herView, index)
+                                                }
+                                            }
+                                        }
                                     }
                                     Label {
                                         text: (consolePane.altOnlineId ? consolePane.altOnlineId : consolePane.altProfile) + " · PlayStation 5 · "
-                                              + (delegate.altLinked ? qsTr("linked") : (consolePane.altInfo.psnSignedIn ? qsTr("signed in, not linked yet") : qsTr("not set up yet")))
+                                              + (herDelegate.altLinked ? qsTr("linked") : (consolePane.altInfo.psnSignedIn ? qsTr("signed in, not linked yet") : qsTr("not set up yet")))
                                         font.pixelSize: 15; color: "#e7c2d9"
                                     }
                                     RowLayout {
@@ -697,16 +804,17 @@ Pane {
                                         spacing: 12
                                         PillButton {
                                             primary: true
-                                            label: altWakeTimer.running ? qsTr("Waking…") : (delegate.altLinked ? qsTr("Connect") : qsTr("Set up"))
-                                            onClicked: delegate.altLinked ? delegate.altConnect() : Chiaki.launchProfile(consolePane.altProfile, [])
+                                            label: altWakeTimer.running ? qsTr("Waking…") : (herDelegate.altLinked ? qsTr("Connect") : qsTr("Set up"))
+                                            onClicked: herDelegate.altLinked ? herDelegate.altConnect() : Chiaki.launchProfile(consolePane.altProfile, [])
                                         }
                                     }
                                 }
                             }
                         }
-                    }
                 }
             }
+
+            Item { Layout.fillHeight: true }
 
             GridLayout {
                 Layout.fillWidth: true
