@@ -181,6 +181,9 @@ public:
     void disableZeroCopy() { disable_zero_copy = true; };
     void enableZeroCopy()  { disable_zero_copy = false; };
 
+    // Remote Play restyle: second-account band
+    Q_INVOKABLE QVariantMap profileInfo(const QString &profile);
+    Q_INVOKABLE bool launchProfile(const QString &profile, const QStringList &extraArgs = QStringList());
     Q_INVOKABLE void deleteHost(int index);
     Q_INVOKABLE void wakeUpHost(int index, QString nickname = QString());
     Q_INVOKABLE void addManualHost(int index, const QString &address);

@@ -16,9 +16,45 @@ Pane {
     readonly property color textMain: "#eef2fb"
     readonly property color textSoft: "#c9c2e6"
     readonly property color textDim: "#b3abd1"
-    readonly property color accent: "#9b84ff"
-    property string psnOnlineId: "cyphus64"
-    property string psnAvatarUrl: "qrc:/icons/rp_avatar.png"
+    readonly property color accent: Chiaki.settings.currentProfile !== "" ? "#ff8cc6" : "#9b84ff"
+    readonly property string altProfile: "Hannah"
+    property var altInfo: ({})
+    property string altOnlineId: ""
+    property string altAvatarUrl: ""
+    property var altPending: []
+    function refreshAlt() {
+        if (Chiaki.settings.currentProfile !== "")
+            return;
+        altInfo = Chiaki.profileInfo(altProfile);
+        if (altInfo.psnAuthToken && !altOnlineId) {
+            let xhr = new XMLHttpRequest();
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== XMLHttpRequest.DONE || xhr.status !== 200)
+                    return;
+                try {
+                    let p = JSON.parse(xhr.responseText).profile;
+                    consolePane.altOnlineId = p.onlineId || "";
+                    if (p.avatarUrls && p.avatarUrls.length)
+                        consolePane.altAvatarUrl = p.avatarUrls[p.avatarUrls.length - 1].avatarUrl.replace("http://", "https://");
+                } catch (e) {}
+            };
+            xhr.open("GET", "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,avatarUrls");
+            xhr.setRequestHeader("Authorization", "Bearer " + altInfo.psnAuthToken);
+            xhr.send();
+        }
+    }
+    Timer {
+        id: altWakeTimer
+        interval: 15000
+        onTriggered: Chiaki.launchProfile(consolePane.altProfile, consolePane.altPending)
+    }
+    Timer {
+        interval: 15000; repeat: true; running: true
+        onTriggered: consolePane.refreshAlt()
+    }
+    readonly property bool altMode: Chiaki.settings.currentProfile !== ""
+    property string psnOnlineId: altMode ? "" : "cyphus64"
+    property string psnAvatarUrl: altMode ? "" : "qrc:/icons/rp_avatar.png"
 
     background: Image {
         source: "qrc:/icons/rp_bg.png"
@@ -44,7 +80,7 @@ Pane {
         xhr.send();
     }
 
-    Component.onCompleted: fetchPsnProfile()
+    Component.onCompleted: { fetchPsnProfile(); refreshAlt(); }
     Connections {
         target: Chiaki.settings
         function onPsnAuthTokenChanged() { consolePane.fetchPsnProfile(); }
@@ -210,7 +246,7 @@ Pane {
                 spacing: 6
 
                 Label {
-                    text: "Remote Play"
+                    text: consolePane.altMode ? "Remote Play · " + Chiaki.settings.currentProfile : "Remote Play"
                     font.pixelSize: 22
                     font.weight: Font.DemiBold
                     color: consolePane.textMain
@@ -271,7 +307,7 @@ Pane {
                                 mipmap: true
                                 asynchronous: true
                                 visible: false
-                                onStatusChanged: if (status === Image.Error && source != "qrc:/icons/rp_avatar.png") source = "qrc:/icons/rp_avatar.png"
+                                onStatusChanged: if (!consolePane.altMode && status === Image.Error && source != "qrc:/icons/rp_avatar.png") source = "qrc:/icons/rp_avatar.png"
                             }
                             Item {
                                 id: avatarMask
@@ -345,13 +381,38 @@ Pane {
                 }
             }
 
+            RowLayout {
+                spacing: 10
+                visible: hostsView.count > 1
+                Repeater {
+                    model: Chiaki.hosts
+                    delegate: Rectangle {
+                        visible: modelData.display
+                        implicitHeight: 38
+                        implicitWidth: chipLabel.implicitWidth + 36
+                        radius: 19
+                        color: hostsView.currentIndex === index ? "#ffffff" : (chipMouse.containsMouse ? "#24ffffff" : "#14ffffff")
+                        Label {
+                            id: chipLabel
+                            anchors.centerIn: parent
+                            text: modelData.name || qsTr("Console")
+                            font.pixelSize: 15
+                            font.weight: hostsView.currentIndex === index ? Font.DemiBold : Font.Normal
+                            color: hostsView.currentIndex === index ? "#0b0f22" : consolePane.textSoft
+                        }
+                        MouseArea { id: chipMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: hostsView.currentIndex = index }
+                    }
+                }
+            }
+
             ListView {
                 id: hostsView
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 keyNavigationWraps: true
-                spacing: 18
+                spacing: 0
                 clip: true
+                interactive: false
                 model: Chiaki.hosts
                 onCountChanged: {
                     if(!hostsView.currentItem)
@@ -379,16 +440,13 @@ Pane {
                     color: consolePane.textDim
                 }
 
-                delegate: Rectangle {
+                delegate: Item {
                     id: delegate
-                    visible: modelData.display
+                    readonly property bool shown: modelData.display && ListView.isCurrentItem
+                    visible: shown
                     width: ListView.view ? ListView.view.width : 0
-                    height: modelData.display ? 278 : 0
-                    radius: 24
+                    height: shown ? bandColumn.implicitHeight : 0
                     property bool highlighted: ListView.isCurrentItem
-                    color: "#12ffffff"
-                    border.width: highlighted ? 2 : 1
-                    border.color: highlighted ? "#b09bff" : "#479b84ff"
 
                     function connectToHost() {
                         if(modelData.discovered)
@@ -396,21 +454,33 @@ Pane {
                         else
                             Chiaki.connectToHost(index);
                     }
-
                     function wakeUpHost() {
                         if(!modelData.discovered && !modelData.duid)
                             Chiaki.wakeUpHost(index);
                     }
-
                     function deleteHost() {
                         if (modelData.manual)
                             root.showConfirmDialog(qsTr("Delete Console"), qsTr("Are you sure you want to delete this console?"), () => {Chiaki.deleteHost(index)});
                         else if (modelData.discovered && !modelData.registered)
                             root.showConfirmDialog(qsTr("Hide Console"), qsTr("Are you sure you want to hide this console?") + "\n\n" + qsTr("Note: You can unhide from the Consoles section of the Settings under Hidden Consoles"), () => Chiaki.hideHost(modelData.mac, modelData.name));
                     }
-
                     function setConsolePin() {
                         root.showConsolePinDialog(index);
+                    }
+
+                    // second account (Hannah) on this console
+                    readonly property int altIdx: consolePane.altInfo.macs ? consolePane.altInfo.macs.indexOf(modelData.mac) : -1
+                    readonly property bool altLinked: altIdx >= 0
+                    function altConnect() {
+                        let nick = consolePane.altInfo.nicknames[altIdx];
+                        let args = ["--exit-app-on-stream-exit", "stream", nick, modelData.address];
+                        if (modelData.state === "standby") {
+                            Chiaki.wakeUpHost(index, modelData.name);
+                            consolePane.altPending = args;
+                            altWakeTimer.restart();
+                        } else {
+                            Chiaki.launchProfile(consolePane.altProfile, args);
+                        }
                     }
 
                     readonly property string stateText: {
@@ -430,70 +500,135 @@ Pane {
                         return consolePane.textDim;
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: hostsView.currentIndex = index
-                        onDoubleClicked: delegate.connectToHost()
-                    }
+                    ColumnLayout {
+                        id: bandColumn
+                        width: parent.width
+                        spacing: 18
 
-                    RowLayout {
-                        anchors { fill: parent; margins: 30 }
-                        spacing: 34
-
-                        Image {
-                            Layout.preferredWidth: 300
-                            Layout.preferredHeight: 210
-                            source: "qrc:/icons/rp_controller.png"
-                            fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            mipmap: true
-                            opacity: modelData.state === "standby" ? 0.75 : 1.0
+                        // ---- Cameron's band ----
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 250
+                            radius: 24
+                            color: "#12ffffff"
+                            border.width: 2
+                            border.color: consolePane.altMode ? "#ff8cc6" : "#b09bff"
+                            MouseArea { anchors.fill: parent; onDoubleClicked: delegate.connectToHost() }
+                            RowLayout {
+                                anchors { fill: parent; margins: 26 }
+                                spacing: 34
+                                Image {
+                                    Layout.preferredWidth: 280
+                                    Layout.preferredHeight: 196
+                                    source: consolePane.altMode ? "qrc:/icons/rp_controller_pink.png" : "qrc:/icons/rp_controller.png"
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true; mipmap: true
+                                    opacity: modelData.state === "standby" ? 0.75 : 1.0
+                                }
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    RowLayout {
+                                        spacing: 8
+                                        Rectangle { width: 8; height: 8; radius: 4; color: delegate.stateColor }
+                                        Label { text: delegate.stateText; font.pixelSize: 14; color: delegate.stateColor }
+                                    }
+                                    Label {
+                                        text: modelData.name || qsTr("PlayStation")
+                                        font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
+                                    }
+                                    Label {
+                                        text: (consolePane.psnOnlineId ? consolePane.psnOnlineId + " · " : "") + (modelData.ps5 ? "PlayStation 5" : "PlayStation 4") + " · " + (modelData.registered ? qsTr("linked") : qsTr("not linked yet"))
+                                            + (modelData.app ? " · " + modelData.app : "")
+                                        font.pixelSize: 15; color: consolePane.textDim
+                                    }
+                                    RowLayout {
+                                        Layout.topMargin: 10
+                                        spacing: 12
+                                        PillButton {
+                                            primary: true
+                                            label: modelData.registered ? qsTr("Connect") : qsTr("Link console")
+                                            onClicked: delegate.connectToHost()
+                                        }
+                                        PillButton {
+                                            label: qsTr("Wake")
+                                            visible: modelData.registered && !modelData.duid && !modelData.discovered
+                                            onClicked: delegate.wakeUpHost()
+                                        }
+                                        PillButton {
+                                            label: modelData.manual ? qsTr("Delete") : qsTr("Hide")
+                                            visible: modelData.manual || (modelData.discovered && !modelData.registered)
+                                            onClicked: delegate.deleteHost()
+                                        }
+                                        PillButton {
+                                            label: qsTr("Console PIN")
+                                            visible: modelData.registered
+                                            onClicked: delegate.setConsolePin()
+                                        }
+                                    }
+                                }
+                            }
                         }
 
-                        ColumnLayout {
+                        // ---- Hannah's band (pink) ----
+                        Rectangle {
                             Layout.fillWidth: true
-                            spacing: 8
-
+                            Layout.preferredHeight: 200
+                            visible: Chiaki.settings.currentProfile === "" && modelData.ps5
+                            radius: 24
+                            color: "#1aff6fb5"
+                            border.width: 1
+                            border.color: "#80ff8cc6"
                             RowLayout {
-                                spacing: 8
-                                Rectangle { width: 8; height: 8; radius: 4; color: delegate.stateColor }
-                                Label { text: delegate.stateText; font.pixelSize: 14; color: delegate.stateColor }
-                            }
-                            Label {
-                                text: modelData.name || qsTr("PlayStation")
-                                font.pixelSize: 32; font.weight: Font.DemiBold; color: consolePane.textMain
-                            }
-                            Label {
-                                text: (modelData.ps5 ? "PlayStation 5" : "PlayStation 4") + " · " + (modelData.registered ? qsTr("linked") : qsTr("not linked yet"))
-                                    + (modelData.app ? " · " + modelData.app : "")
-                                font.pixelSize: 15; color: consolePane.textDim
-                            }
-
-                            RowLayout {
-                                Layout.topMargin: 10
-                                spacing: 12
-                                PillButton {
-                                    primary: true
-                                    label: modelData.registered ? qsTr("Connect") : qsTr("Link console")
-                                    onClicked: delegate.connectToHost()
+                                anchors { fill: parent; margins: 22 }
+                                spacing: 34
+                                Image {
+                                    Layout.preferredWidth: 280
+                                    Layout.preferredHeight: 156
+                                    source: "qrc:/icons/rp_controller_pink.png"
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true; mipmap: true
+                                    opacity: modelData.state === "standby" ? 0.75 : 1.0
                                 }
-                                PillButton {
-                                    label: qsTr("Wake")
-                                    hint: delegate.highlighted ? root.controllerButton("pyramid") : ""
-                                    visible: modelData.registered && !modelData.duid && !modelData.discovered
-                                    onClicked: delegate.wakeUpHost()
-                                }
-                                PillButton {
-                                    label: modelData.manual ? qsTr("Delete") : qsTr("Hide")
-                                    hint: delegate.highlighted ? root.controllerButton("box") : ""
-                                    visible: modelData.manual || (modelData.discovered && !modelData.registered)
-                                    onClicked: delegate.deleteHost()
-                                }
-                                PillButton {
-                                    label: qsTr("Console PIN")
-                                    hint: delegate.highlighted ? "qrc:/icons/l1.svg" : ""
-                                    visible: modelData.registered
-                                    onClicked: delegate.setConsolePin()
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+                                    RowLayout {
+                                        spacing: 10
+                                        Item {
+                                            Layout.preferredWidth: 32; Layout.preferredHeight: 32
+                                            visible: altAvatar.status === Image.Ready
+                                            Image { id: altAvatar; anchors.fill: parent; source: consolePane.altAvatarUrl; fillMode: Image.PreserveAspectCrop; visible: false; asynchronous: true }
+                                            Item { id: altMask; anchors.fill: parent; layer.enabled: true; visible: false; Rectangle { anchors.fill: parent; radius: width / 2; color: "black" } }
+                                            MultiEffect { anchors.fill: parent; source: altAvatar; maskEnabled: true; maskSource: altMask; maskThresholdMin: 0.5; maskSpreadAtMin: 1.0 }
+                                        }
+                                        Label {
+                                            text: consolePane.altOnlineId ? consolePane.altOnlineId : consolePane.altProfile
+                                            font.pixelSize: 26; font.weight: Font.DemiBold; color: consolePane.textMain
+                                        }
+                                    }
+                                    Label {
+                                        text: delegate.altLinked
+                                              ? (consolePane.altProfile + qsTr("'s account · ") + (modelData.name || "") + qsTr(" · linked"))
+                                              : (consolePane.altInfo.psnSignedIn
+                                                 ? qsTr("PSN signed in · open setup to link ") + (modelData.name || qsTr("this console"))
+                                                 : qsTr("Not set up yet · sign in to her PSN and link this console"))
+                                        font.pixelSize: 15; color: "#e7c2d9"
+                                    }
+                                    RowLayout {
+                                        Layout.topMargin: 8
+                                        spacing: 12
+                                        PillButton {
+                                            primary: true
+                                            label: altWakeTimer.running ? qsTr("Waking…") : (delegate.altLinked ? qsTr("Connect") : qsTr("Set up"))
+                                            onClicked: delegate.altLinked ? delegate.altConnect() : Chiaki.launchProfile(consolePane.altProfile, [])
+                                        }
+                                        PillButton {
+                                            label: qsTr("Open her settings")
+                                            visible: delegate.altLinked
+                                            onClicked: Chiaki.launchProfile(consolePane.altProfile, [])
+                                        }
+                                    }
                                 }
                             }
                         }

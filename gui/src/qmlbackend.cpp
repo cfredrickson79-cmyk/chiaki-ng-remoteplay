@@ -1,6 +1,8 @@
 #include "qmlbackend.h"
 #include "qmlsettings.h"
 #include "qmlmainwindow.h"
+#include <QProcess>
+#include <QVariantMap>
 #include "streamsession.h"
 #include "controllermanager.h"
 #include "psnaccountid.h"
@@ -2670,4 +2672,31 @@ void PsnConnectionWorker::ConnectPsnConnection(StreamSession *session, const QSt
 {
     ChiakiErrorCode result = session->ConnectPsnConnection(duid, ps5);
     emit resultReady(result);
+}
+
+QVariantMap QmlBackend::profileInfo(const QString &profile)
+{
+    QVariantMap info;
+    Settings other(profile);
+    const auto hosts = other.GetRegisteredHosts();
+    info["registered"] = !hosts.isEmpty();
+    QStringList nicknames;
+    QStringList macs;
+    for (const auto &h : hosts) {
+        nicknames.append(h.GetServerNickname());
+        macs.append(h.GetServerMAC().ToString());
+    }
+    info["nicknames"] = nicknames;
+    info["macs"] = macs;
+    info["psnAuthToken"] = other.GetPsnAuthToken();
+    info["psnSignedIn"] = !other.GetPsnAuthToken().isEmpty();
+    return info;
+}
+
+bool QmlBackend::launchProfile(const QString &profile, const QStringList &extraArgs)
+{
+    QStringList args;
+    args << "--profile" << profile;
+    args << extraArgs;
+    return QProcess::startDetached(QCoreApplication::applicationFilePath(), args);
 }
