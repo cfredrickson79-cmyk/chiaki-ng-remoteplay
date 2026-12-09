@@ -560,11 +560,6 @@ Pane {
                                             visible: modelData.manual || (modelData.discovered && !modelData.registered)
                                             onClicked: delegate.deleteHost()
                                         }
-                                        PillButton {
-                                            label: qsTr("Console PIN")
-                                            visible: modelData.registered
-                                            onClicked: delegate.setConsolePin()
-                                        }
                                     }
                                 }
                             }
@@ -638,7 +633,7 @@ Pane {
 
             GridLayout {
                 Layout.fillWidth: true
-                columns: 4
+                columns: 3
                 columnSpacing: 16
                 Tile {
                     caption: qsTr("Resolution")
@@ -651,10 +646,6 @@ Pane {
                 Tile {
                     caption: qsTr("Bitrate")
                     value: Chiaki.settings.bitrateLocalPS5 ? Math.round(Chiaki.settings.bitrateLocalPS5 / 1000) + " Mbps" : qsTr("Auto")
-                }
-                Tile {
-                    caption: qsTr("Decoder")
-                    value: Chiaki.settings.decoder ? Chiaki.settings.decoder : qsTr("Auto (GPU)")
                 }
             }
 
