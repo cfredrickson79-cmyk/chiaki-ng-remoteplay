@@ -25,6 +25,11 @@ Pane {
         category: "RemotePlayCards"
         property string mine: ""
         property string hers: ""
+        // last good PSN name/picture per account, so they still show when a sign-in has expired
+        property string myName: ""
+        property string myPic: ""
+        property string herName: ""
+        property string herPic: ""
     }
     readonly property int consoleCount: {
         let n = 0;
@@ -47,17 +52,20 @@ Pane {
         if (first >= 0 && (!view.currentItem || !Chiaki.hosts[view.currentIndex] || !Chiaki.hosts[view.currentIndex].display)) view.currentIndex = first;
     }
     property var altInfo: ({})
-    property string altOnlineId: ""
-    property string altAvatarUrl: ""
+    property string altOnlineId: cardPicks.herName
+    property string altAvatarUrl: cardPicks.herPic
     readonly property string altPicture: altAvatarUrl
     property var altPending: []
+    property bool altFetched: false
     function refreshAlt() {
         if (Chiaki.settings.currentProfile !== "")
             return;
         altInfo = Chiaki.profileInfo(altProfile);
-        if (altInfo.psnAuthToken && !altOnlineId) {
+        if (altInfo.psnAuthToken && !altFetched) {
+            altFetched = true;
             let xhr = new XMLHttpRequest();
             xhr.onreadystatechange = function() {
+                if (xhr.readyState === XMLHttpRequest.DONE && xhr.status !== 200) consolePane.altFetched = false;
                 if (xhr.readyState !== XMLHttpRequest.DONE || xhr.status !== 200)
                     return;
                 try {
@@ -65,6 +73,7 @@ Pane {
                     consolePane.altOnlineId = p.onlineId || "";
                     if (p.avatarUrls && p.avatarUrls.length)
                         consolePane.altAvatarUrl = p.avatarUrls[p.avatarUrls.length - 1].avatarUrl.replace("http://", "https://");
+                    cardPicks.herName = consolePane.altOnlineId; cardPicks.herPic = consolePane.altAvatarUrl;
                 } catch (e) {}
             };
             xhr.open("GET", "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,avatarUrls");
@@ -88,8 +97,8 @@ Pane {
             if (Chiaki.hosts[i].registered) return true;
         return false;
     }
-    property string psnOnlineId: altMode ? "" : "cyphus64"
-    property string psnAvatarUrl: altMode ? "" : "qrc:/icons/rp_avatar.png"
+    property string psnOnlineId: altMode ? "" : (cardPicks.myName || "cyphus64")
+    property string psnAvatarUrl: altMode ? "" : (cardPicks.myPic || "qrc:/icons/rp_avatar.png")
 
     background: Image {
         source: "qrc:/icons/rp_bg.png"
@@ -108,6 +117,7 @@ Pane {
                 consolePane.psnOnlineId = p.onlineId || "";
                 if (p.avatarUrls && p.avatarUrls.length)
                     consolePane.psnAvatarUrl = p.avatarUrls[p.avatarUrls.length - 1].avatarUrl.replace("http://", "https://");
+                if (!consolePane.altMode) { cardPicks.myName = consolePane.psnOnlineId; cardPicks.myPic = consolePane.psnAvatarUrl; }
             } catch (e) {}
         };
         xhr.open("GET", "https://us-prof.np.community.playstation.net/userProfile/v1/users/me/profile2?fields=onlineId,avatarUrls");
